@@ -180,6 +180,10 @@ h1.page-title { font-family: var(--f-display); font-size: 30px; font-weight: 700
 .day-nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .day-nav select { min-width: 0; flex: 1 1 140px; max-width: 220px; font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
 .day-nav [aria-disabled="true"] { opacity: 0.45; pointer-events: none; }
+.news.is-read { opacity: 0.72; }
+.log summary { cursor: pointer; font-weight: 600; }
+.log-list { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 10px; }
+.log-list ul { padding-left: 20px; margin: 4px 0 0; }
 .saved-row { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 
 /* today */
@@ -425,7 +429,7 @@ pre.mono {
   /* ---------- state helpers ---------- */
 
   function getProgress() {
-    return Object.assign({ xp: 0, streak: 0, lastActiveDate: null, completed: {}, quiz: {} }, S.progress || {});
+    return Object.assign({ xp: 0, streak: 0, lastActiveDate: null, completed: {}, quiz: {}, read: {} }, S.progress || {});
   }
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const unitOf = (id) => S.units.find((u) => u.id === id);
@@ -620,6 +624,26 @@ pre.mono {
     });
   }
 
+  function toggleRead(cardId) {
+    saveProgress((p) => {
+      p.read = Object.assign({}, p.read);
+      if (p.read[cardId]) delete p.read[cardId];
+      else {
+        p.read[cardId] = ymd();
+        if (!(p.readXp && p.readXp[cardId])) { p.readXp = Object.assign({}, p.readXp, { [cardId]: 1 }); p.xp += 2; S.bumpXp = true; }
+        touchStreak(p);
+      }
+    });
+    render();
+  }
+
+  function unreadCards() {
+    const p = getProgress();
+    const out = [];
+    S.days.forEach((d) => arr(d.cards).forEach((c) => { if (c && c.id && !p.read[c.id]) out.push({ card: c, dayId: d.id }); }));
+    return out;
+  }
+
   function quizEl(key, qs, after) {
     if (!qs.length) return null;
     const ses = sessions[key] || (sessions[key] = { i: 0, picked: null, right: 0, fresh: false, ids: qs.map((q) => q.id) });
@@ -708,7 +732,8 @@ pre.mono {
 
   function newsCard(c, dayId) {
     const related = c.lessonId ? lessonOf(c.lessonId) : null;
-    return h("article", { class: "card news" },
+    const isRead = !!getProgress().read[c.id];
+    return h("article", { class: "card news" + (isRead ? " is-read" : "") },
       h("span", { class: "chip", text: trackName(c.track) }),
       h("h3", { text: str(c.title) }),
       h("div", { class: "body" }, arr(c.body).map((para) => rt("p", {}, para))),
@@ -716,6 +741,8 @@ pre.mono {
       sourcesEl(c.sources),
       related ? h("div", { class: "small" }, "Related lesson: ", h("a", { href: "#lesson-" + related.id, text: str(related.title) })) : null,
       h("div", { class: "btn-row" },
+        h("button", { type: "button", class: "btn" + (isRead ? "" : " primary"), "aria-pressed": isRead ? "true" : "false", disabled: !S.canWrite,
+          text: isRead ? "Read on " + niceDate(getProgress().read[c.id]) : "Mark as read", onclick: () => toggleRead(c.id) }),
         saveButton("card", c.id, c.title, { dayId: str(dayId || ""), card: clone(c) }),
         reactButtons(c.id, "card", c.title, [c.track]))
     );
@@ -785,11 +812,18 @@ pre.mono {
   function savedView() {
     if (!S.got.saved) return h("p", { class: "muted", text: "Loading your saved items..." });
     const items = Object.entries(S.saved).map(([id, v]) => Object.assign({ id }, v)).sort((a, b) => str(b.savedAt).localeCompare(str(a.savedAt)));
-    if (!items.length) return emptyState("Nothing saved yet.", "Tap Save on a news card or a lesson to keep it here.");
     const lessons = items.filter((x) => x.kind === "lesson");
     const cards = items.filter((x) => x.kind === "card" && x.card);
+    const unread = unreadCards();
+    const dayLink = (id) => (id === (S.days[0] && S.days[0].id) ? "#today" : "#day-" + id);
     return h("div", { class: "sec", style: "gap:26px" },
       h("h1", { class: "page-title", text: "Saved" }),
+      h("section", { class: "sec" },
+        h("h2", { class: "sec-title", text: "Unread news" + (unread.length ? " (" + unread.length + ")" : "") }),
+        unread.length ? unread.map((x) => h("div", { class: "sec", style: "gap:6px" },
+          h("a", { class: "small muted", href: dayLink(x.dayId), text: "From " + niceDate(x.dayId) }),
+          newsCard(x.card, x.dayId))) : h("p", { class: "muted", text: "You're caught up. Cards you haven't marked as read show up here." })),
+      !items.length ? h("p", { class: "muted", text: "Nothing saved yet. Tap Save on a news card or a lesson to keep it here." }) : null,
       lessons.length ? h("section", { class: "sec" }, h("h2", { class: "sec-title", text: "Lessons" }),
         lessons.map((x) => {
           const l = lessonOf(x.itemId);
@@ -810,8 +844,18 @@ pre.mono {
     if (!S.lessons.length) return emptyState("Your first lessons arrive with the morning run.", "");
     const p = getProgress();
     const lessons = orderedLessons();
+    const byDate = {};
+    Object.entries(p.completed || {}).forEach(([id, d]) => { (byDate[d] = byDate[d] || []).push(id); });
+    const dates = Object.keys(byDate).sort().reverse();
+    const log = dates.length ? h("details", { class: "card log", id: "learning-log" },
+      h("summary", { text: "Learning log: " + Object.keys(p.completed).length + " lessons on " + dates.length + " days" }),
+      h("ul", { class: "log-list" }, dates.map((d) => h("li", {},
+        h("b", { text: niceDate(d) }),
+        h("span", { class: "muted small", text: " (" + byDate[d].length + ")" }),
+        h("ul", {}, byDate[d].map((id) => { const l = lessonOf(id); return h("li", {}, h("a", { href: "#lesson-" + id, text: str(l ? l.title : id) })); })))))) : null;
     return h("div", { class: "sec", style: "gap:34px" },
       h("h1", { class: "page-title", text: "Path" }),
+      log,
       S.units.map((u) => {
         const ls = lessons.filter((l) => l.unitId === u.id);
         const done = ls.filter((l) => p.completed[l.id]).length;
@@ -823,7 +867,7 @@ pre.mono {
           u.blurb ? h("p", { class: "muted", text: str(u.blurb) }) : null,
           h("div", { class: "bar", role: "progressbar", "aria-valuenow": String(pct), "aria-valuemin": "0", "aria-valuemax": "100", "aria-label": "Unit progress" },
             h("i", { style: "width:" + pct + "%" })),
-          h("ol", { class: "nodes" }, ls.map((l) => nodeEl(l, !!p.completed[l.id]))));
+          h("ol", { class: "nodes" }, ls.map((l) => nodeEl(l, p.completed[l.id] || false))));
       })
     );
   }
@@ -832,7 +876,7 @@ pre.mono {
     const planned = l.status !== "ready";
     const inner = [
       h("div", { class: "node-title", text: str(l.title) }),
-      h("div", { class: "node-meta", text: planned ? "Coming soon" : (l.minutes ? l.minutes + " min" : "") + (done ? (l.minutes ? " - " : "") + "Done" : "") })
+      h("div", { class: "node-meta", text: planned ? "Coming soon" : (l.minutes ? l.minutes + " min" : "") + (done ? (l.minutes ? " - " : "") + "Done" + (typeof done === "string" ? " " + niceDate(done) : "") : "") })
     ];
     const li = h("li", { class: planned ? "planned" : done ? "done" : "ready" },
       h("span", { class: "dot" }, done ? check() : null));
@@ -883,7 +927,7 @@ pre.mono {
     }
     const done = !!getProgress().completed[l.id];
     return h("div", { class: "sec", style: "gap:26px" },
-      h("div", { class: "sec", style: "gap:10px" }, head, done ? h("span", { class: "chip ok", text: "Done" }) : null),
+      h("div", { class: "sec", style: "gap:10px" }, head, done ? h("span", { class: "chip ok", text: "Done " + niceDate(getProgress().completed[l.id]) }) : null),
       h("div", { class: "blocks" }, arr(l.blocks).map(blockEl)),
       quizEl("lesson-" + l.id, arr(l.quiz)),
       sourcesEl(l.sources),
@@ -922,6 +966,7 @@ pre.mono {
     const into = xp % 100;
     const streak = shownStreak(p);
     const due = S.got.progress ? dueQuestions().length : 0;
+    const unreadN = S.got.progress && S.got.days ? unreadCards().length : 0;
     const bump = S.bumpXp;
     S.bumpXp = false;
     const tab = (name, label, href, extra) =>
@@ -941,7 +986,7 @@ pre.mono {
         tab("today", "Today", "#today"),
         tab("path", "Path", "#path"),
         tab("review", "Review", "#review", due ? h("span", { class: "badge", text: String(due), "aria-label": due + " due" }) : null),
-        tab("saved", "Saved", "#saved"))
+        tab("saved", "Saved", "#saved", unreadN ? h("span", { class: "badge", text: String(unreadN), "aria-label": unreadN + " unread" }) : null))
     );
   }
 
