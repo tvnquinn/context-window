@@ -1,0 +1,1068 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body>
+<title>Context Window</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #eef2fa;
+  --surface: #ffffff;
+  --surface-2: #f4f6fc;
+  --ink: #0e1a33;
+  --muted: #56637f;
+  --line: #d8e0ef;
+  --accent: #1d4fe8;
+  --accent-soft: #e1e9ff;
+  --on-accent: #ffffff;
+  --hero-chip: rgba(255, 255, 255, 0.2);
+  --good: #17895a;
+  --good-soft: #dcf3e8;
+  --bad: #b8433f;
+  --bad-soft: #f7e2e1;
+  --shadow: rgba(20, 40, 90, 0.08);
+  --f-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0a1020;
+    --surface: #121a30;
+    --surface-2: #17213b;
+    --ink: #e8edfb;
+    --muted: #94a1c2;
+    --line: #243050;
+    --accent: #6a8cff;
+    --accent-soft: #1b2757;
+    --on-accent: #070d22;
+    --hero-chip: rgba(0, 0, 0, 0.18);
+    --good: #4cc790;
+    --good-soft: #112e20;
+    --bad: #e8837f;
+    --bad-soft: #3a1d20;
+    --shadow: rgba(0, 0, 0, 0.35);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0a1020;
+  --surface: #121a30;
+  --surface-2: #17213b;
+  --ink: #e8edfb;
+  --muted: #94a1c2;
+  --line: #243050;
+  --accent: #6a8cff;
+  --accent-soft: #1b2757;
+  --on-accent: #070d22;
+  --hero-chip: rgba(0, 0, 0, 0.18);
+  --good: #4cc790;
+  --good-soft: #112e20;
+  --bad: #e8837f;
+  --bad-soft: #3a1d20;
+  --shadow: rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--f-body);
+  font-size: 16px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+body::before {
+  content: "";
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  z-index: 20;
+}
+h1, h2, h3, p, ul, ol { margin: 0; }
+a { color: var(--accent); }
+button, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+#page {
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-top: 0;
+  padding-bottom: 56px;
+}
+#app { max-width: 680px; margin: 0 auto; }
+
+/* header */
+.top {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 10;
+  background: var(--bg);
+  box-shadow: -100vmax 0 0 0 var(--bg), 100vmax 0 0 0 var(--bg);
+  padding-top: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.top-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { font-family: var(--f-display); font-weight: 700; font-size: 21px; letter-spacing: -0.01em; min-width: 0; }
+.stats { display: flex; align-items: center; gap: 14px; font-weight: 600; font-size: 15px; }
+.stat { display: inline-flex; align-items: center; gap: 5px; }
+.stat svg { width: 18px; height: 18px; color: var(--accent); }
+.stat.dim svg { color: var(--muted); }
+.stat.bump b { display: inline-block; animation: bump 0.5s ease; }
+.level { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.level span { white-space: nowrap; }
+.bar { flex: 1; min-width: 0; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.4s ease; }
+.tabs { display: flex; margin-top: 4px; }
+.tabs a {
+  flex: 1; min-width: 0;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 10px 4px 9px;
+  font-weight: 600; font-size: 15px;
+  color: var(--muted); text-decoration: none;
+  border-bottom: 3px solid transparent;
+}
+.tabs a { white-space: nowrap; font-size: 14px; }
+.tabs .badge { min-width: 18px; padding: 0 5px; font-size: 11px; line-height: 18px; }
+.tabs a[aria-current="page"] { color: var(--accent); border-bottom-color: var(--accent); }
+.badge {
+  min-width: 20px; padding: 0 6px; border-radius: 99px;
+  background: var(--accent); color: var(--on-accent);
+  font-size: 12px; line-height: 20px; text-align: center;
+}
+
+/* layout */
+#view { padding-top: 22px; display: flex; flex-direction: column; gap: 26px; }
+.sec { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.eyebrow { font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+h2.sec-title { font-family: var(--f-display); font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; }
+h1.page-title { font-family: var(--f-display); font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.12; }
+.muted { color: var(--muted); }
+.small { font-size: 14px; }
+.note { padding: 10px 14px; border-radius: 10px; background: var(--surface-2); color: var(--muted); font-size: 14px; }
+.note.err { background: var(--bad-soft); color: var(--bad); }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px;
+  box-shadow: 0 1px 2px var(--shadow);
+  min-width: 0;
+}
+.chip {
+  display: inline-block; align-self: flex-start;
+  padding: 2px 10px; border-radius: 99px;
+  background: var(--accent-soft); color: var(--accent);
+  font-size: 12px; font-weight: 600; letter-spacing: 0.02em;
+  text-decoration: none;
+}
+.chip.ok { background: var(--good-soft); color: var(--good); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 11px 16px; border-radius: 10px;
+  border: 1.5px solid var(--line); background: var(--surface);
+  font-weight: 600; font-size: 15px; line-height: 1.2;
+  cursor: pointer; text-decoration: none; color: var(--ink);
+}
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+.btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.day-nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.day-nav select { min-width: 0; flex: 1 1 140px; max-width: 220px; font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.day-nav [aria-disabled="true"] { opacity: 0.45; pointer-events: none; }
+.saved-row { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+
+/* today */
+.hero {
+  background: var(--accent); color: var(--on-accent);
+  border-radius: 14px; padding: 20px;
+  display: flex; flex-direction: column; gap: 10px; min-width: 0;
+}
+.hero .chip { background: var(--hero-chip); color: var(--on-accent); }
+.hero h2 { font-family: var(--f-display); font-size: 26px; line-height: 1.15; font-weight: 700; letter-spacing: -0.015em; }
+.hero p { opacity: 0.92; }
+.hero .meta { font-size: 14px; opacity: 0.85; }
+.hero .btn { background: var(--on-accent); color: var(--accent); border-color: var(--on-accent); align-self: flex-start; margin-top: 4px; }
+
+.news { display: flex; flex-direction: column; gap: 14px; }
+.news h3 { font-family: var(--f-display); font-size: 20px; line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; }
+.news .body { display: flex; flex-direction: column; gap: 10px; }
+.why { padding: 10px 14px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 10px 10px 0; }
+.why b { display: block; font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent); margin-bottom: 2px; }
+.links { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; }
+
+/* quiz */
+.quiz { display: flex; flex-direction: column; gap: 14px; }
+.q-count { font-size: 13px; font-weight: 600; color: var(--muted); }
+.q-text { font-family: var(--f-display); font-size: 19px; line-height: 1.3; font-weight: 600; }
+.opts { display: flex; flex-direction: column; gap: 8px; }
+.opt {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; text-align: left;
+  padding: 12px 14px; border-radius: 10px;
+  border: 1.5px solid var(--line); background: var(--surface);
+  cursor: pointer; line-height: 1.4;
+}
+.opt:hover { border-color: var(--accent); }
+.opt.locked { cursor: default; }
+.opt.locked:hover { border-color: var(--line); }
+.opt.correct, .opt.correct:hover { border-color: var(--good); background: var(--good-soft); }
+.opt.wrong, .opt.wrong:hover { border-color: var(--bad); background: var(--bad-soft); }
+.opt.pop { animation: pop 0.25s ease; }
+.opt .mark { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.opt.correct .mark { color: var(--good); }
+.opt.wrong .mark { color: var(--bad); }
+.explain { padding: 12px 14px; border-radius: 10px; background: var(--surface-2); }
+.explain b.ok { color: var(--good); }
+.explain b.no { color: var(--bad); }
+.score { font-family: var(--f-display); font-size: 22px; font-weight: 700; }
+
+/* teach box */
+.teach { display: flex; flex-direction: column; gap: 10px; }
+textarea {
+  width: 100%; min-height: 84px; resize: vertical;
+  padding: 10px 12px; border-radius: 10px;
+  border: 1.5px solid var(--line); background: var(--surface);
+}
+
+/* path */
+.unit { display: flex; flex-direction: column; gap: 6px; }
+.unit-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.unit-head h2 { font-family: var(--f-display); font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; }
+.unit .bar { margin: 6px 0 10px; flex: none; }
+.nodes { list-style: none; padding: 0; margin: 0; }
+.nodes li { position: relative; padding-left: 50px; min-height: 56px; }
+.nodes li::before { content: ""; position: absolute; left: 13px; top: 0; bottom: 0; width: 3px; background: var(--line); }
+.nodes li:first-child::before { top: 24px; }
+.nodes li:last-child::before { bottom: auto; height: 24px; }
+.nodes li:only-child::before { display: none; }
+.dot {
+  position: absolute; left: 0; top: 10px;
+  width: 29px; height: 29px; border-radius: 50%;
+  border: 3px solid var(--accent); background: var(--bg);
+  display: grid; place-items: center; color: var(--on-accent);
+}
+.dot svg { width: 15px; height: 15px; }
+.done .dot { background: var(--accent); }
+.planned .dot { border: 3px dashed var(--line); }
+.node { display: block; padding: 9px 0 13px; text-decoration: none; color: var(--ink); border-radius: 10px; }
+a.node:hover .node-title { color: var(--accent); }
+.node-title { font-weight: 600; }
+.node-meta { font-size: 13px; color: var(--muted); }
+.planned { opacity: 0.6; }
+
+/* lesson */
+.blocks { display: flex; flex-direction: column; gap: 16px; }
+.blocks ul { padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { padding: 9px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); min-width: 110px; }
+th { background: var(--surface-2); font-weight: 600; }
+tr:last-child td { border-bottom: 0; }
+.example .lab, .compare .lab { font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+pre.mono {
+  margin: 0; padding: 12px 14px; border-radius: 10px;
+  background: var(--surface-2); border: 1px solid var(--line);
+  font-family: var(--f-mono); font-size: 14px; line-height: 1.55;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.compare { display: flex; flex-direction: column; gap: 8px; }
+.cmp-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+@media (min-width: 560px) { .cmp-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.cmp-grid .before pre.mono { background: var(--surface); border-style: dashed; color: var(--muted); }
+.cmp-grid .after pre.mono { background: var(--accent-soft); border: 1.5px solid var(--accent); }
+.tip { padding: 12px 14px; border-radius: 10px; background: var(--accent-soft); }
+.tip b { color: var(--accent); }
+
+/* empty */
+.empty { text-align: center; padding: 36px 20px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.empty svg { width: 96px; height: 76px; color: var(--accent); }
+.empty h2 { font-family: var(--f-display); font-size: 22px; }
+
+@keyframes pop { 0% { transform: scale(0.98); } 60% { transform: scale(1.015); } 100% { transform: scale(1); } }
+@keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+
+<div id="page"><div id="app"></div></div>
+
+<script>
+(function () {
+  "use strict";
+
+  const TRACKS = {
+    "prompting": "Prompting", "agents": "Agents", "evals": "Evals", "repo-of-the-week": "Repo of the week",
+    "models": "Models", "who-builds-what": "Who builds what", "research": "Research",
+    "security": "Security", "future": "Future", "multimodal": "Multimodal",
+    "multi-agent": "Multi-agent", "industry": "Industry", "markets": "Markets",
+    "product-news": "Product news"
+  };
+
+  const S = {
+    units: [], lessons: [], days: [], progress: null, reactions: {}, saved: {},
+    got: {}, ready: false, dbOk: true, canWrite: false, lessonsFresh: false,
+    slow: false, notice: "", reqDraft: "", reqMsg: "", bumpXp: false
+  };
+  let db = null;
+  const STATIC = !(window.claude && typeof window.claude.use === "function");
+  const LS_KEY = "context-window:v1";
+  const ISSUE_URL = "https://github.com/tvnquinn/ai-learning/issues/new";
+  function saveLocal() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify({ progress: S.progress, reactions: S.reactions, saved: S.saved })); } catch (e) {}
+  }
+  function loadLocal() {
+    try { return JSON.parse(localStorage.getItem(LS_KEY) || "null"); } catch (e) { return null; }
+  }
+  function openIssue(title, body, label) {
+    const u = ISSUE_URL + "?labels=" + encodeURIComponent(label) + "&title=" + encodeURIComponent(title) + "&body=" + encodeURIComponent(body);
+    window.open(u, "_blank", "noopener");
+  }
+  let slowTimer = null;
+  let reviewQueue = null;
+  const sessions = {};
+  const chains = {};
+
+  /* ---------- helpers ---------- */
+
+  function h(tag, props, ...kids) {
+    const el = document.createElement(tag);
+    for (const k in props || {}) {
+      const v = props[k];
+      if (v == null || v === false) continue;
+      if (k === "text") el.textContent = v;
+      else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else if (k === "disabled" || k === "hidden") el[k] = !!v;
+      else el.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of kids.flat(2)) {
+      if (c == null || c === false) continue;
+      el.append(c.nodeType ? c : document.createTextNode(String(c)));
+    }
+    return el;
+  }
+
+  function rich(text) {
+    const f = document.createDocumentFragment();
+    String(text == null ? "" : text).split(/\*\*(.+?)\*\*/g).forEach((part, i) => {
+      if (!part) return;
+      f.append(i % 2 ? h("strong", { text: part }) : document.createTextNode(part));
+    });
+    return f;
+  }
+
+  function rt(tag, props, text) { return h(tag, props, rich(text)); }
+
+  function svg(paths, cls) {
+    const ns = "http://www.w3.org/2000/svg";
+    const s = document.createElementNS(ns, "svg");
+    s.setAttribute("viewBox", "0 0 24 24");
+    s.setAttribute("aria-hidden", "true");
+    if (cls) s.setAttribute("class", cls);
+    paths.forEach((d) => {
+      const p = document.createElementNS(ns, "path");
+      for (const k in d) p.setAttribute(k, d[k]);
+      s.append(p);
+    });
+    return s;
+  }
+
+  const flame = () => svg([{ d: "M12 2c.8 3.6 5 5.6 5 10.6a5 5 0 0 1-10 0c0-2 .9-3.3 2.2-4.4.1 1.8.9 2.8 1.9 3.1C10.2 7.6 10.6 4.6 12 2z", fill: "currentColor" }]);
+  const bolt = () => svg([{ d: "M13 2 5 13.5h5.5L10 22l8-11.5h-5.5z", fill: "currentColor" }]);
+  const check = () => svg([{ d: "M5 12.5l4.5 4.5L19 7.5", fill: "none", stroke: "currentColor", "stroke-width": "3", "stroke-linecap": "round", "stroke-linejoin": "round" }]);
+  const emptyArt = () => svg([
+    { d: "M4 6h16v13H4z", fill: "none", stroke: "currentColor", "stroke-width": "1.6", "stroke-linejoin": "round" },
+    { d: "M4 10h16", fill: "none", stroke: "currentColor", "stroke-width": "1.6" },
+    { d: "M7.5 13.5h6M7.5 16h9", fill: "none", stroke: "currentColor", "stroke-width": "1.6", "stroke-linecap": "round" }
+  ]);
+
+  const arr = (x) => (Array.isArray(x) ? x : []);
+  const str = (x) => (x == null ? "" : String(x));
+  const byOrder = (a, b) => (a.order || 0) - (b.order || 0);
+  const trackName = (t) => TRACKS[t] || str(t).replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
+  const safeId = (s) => str(s).replace(/[^A-Za-z0-9_.~:@+-]/g, "_").slice(0, 190) || "item";
+
+  function fmt(d) {
+    const p = (n) => String(n).padStart(2, "0");
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+  }
+  const ymd = () => fmt(new Date());
+  function addDays(s, n) {
+    const [y, m, d] = s.split("-").map(Number);
+    return fmt(new Date(y, m - 1, d + n));
+  }
+  function niceDate(s) {
+    const [y, m, d] = str(s).split("-").map(Number);
+    if (!y) return str(s);
+    return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  }
+
+  function link(url, title) {
+    const u = str(url);
+    if (/^https:\/\//i.test(u)) {
+      return h("a", { href: u, target: "_blank", rel: "noopener", text: str(title) || u });
+    }
+    return h("span", { text: str(title) || "Source" });
+  }
+
+  function sourcesEl(list) {
+    const items = arr(list);
+    if (!items.length) return null;
+    return h("div", { class: "links muted" }, h("span", { text: "Sources:" }), items.map((s) => link(s && s.url, s && s.title)));
+  }
+
+  /* ---------- state helpers ---------- */
+
+  function getProgress() {
+    return Object.assign({ xp: 0, streak: 0, lastActiveDate: null, completed: {}, quiz: {} }, S.progress || {});
+  }
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const unitOf = (id) => S.units.find((u) => u.id === id);
+  const lessonOf = (id) => S.lessons.find((l) => l.id === id);
+
+  function orderedLessons() {
+    const rank = {};
+    S.units.forEach((u, i) => { rank[u.id] = i; });
+    return S.lessons.slice().sort((a, b) =>
+      ((rank[a.unitId] ?? 999) - (rank[b.unitId] ?? 999)) || byOrder(a, b));
+  }
+
+  function nextLesson(afterId) {
+    const list = orderedLessons().filter((l) => l.status === "ready");
+    const p = getProgress();
+    const idx = list.findIndex((l) => l.id === afterId);
+    const pool = list.slice(idx + 1).concat(list.slice(0, idx + 1));
+    return pool.find((l) => l.id !== afterId && !p.completed[l.id]) || null;
+  }
+
+  function allQuestions() {
+    const qs = [];
+    S.lessons.forEach((l) => { if (l.status === "ready") arr(l.quiz).forEach((q) => qs.push(q)); });
+    S.days.forEach((d) => arr(d.quiz).forEach((q) => qs.push(q)));
+    return qs;
+  }
+
+  function dueQuestions() {
+    const p = getProgress();
+    const t = ymd();
+    return allQuestions().filter((q) => {
+      const e = p.quiz[q.id];
+      return e && e.box < 3 && e.due <= t;
+    });
+  }
+
+  function shownStreak(p) {
+    if (!p.lastActiveDate) return 0;
+    return p.lastActiveDate >= addDays(ymd(), -1) ? p.streak || 0 : 0;
+  }
+
+  function touchStreak(p) {
+    const t = ymd();
+    if (p.lastActiveDate === t) return;
+    p.streak = p.lastActiveDate === addDays(t, -1) ? (p.streak || 0) + 1 : 1;
+    p.lastActiveDate = t;
+  }
+
+  /* ---------- writes ---------- */
+
+  function setNotice(msg) {
+    S.notice = msg;
+    render();
+    setTimeout(() => { if (S.notice === msg) { S.notice = ""; render(); } }, 6000);
+  }
+
+  function enqueue(path, fn) {
+    chains[path] = (chains[path] || Promise.resolve())
+      .then(fn)
+      .catch(() => setNotice("Could not save that change. Try again in a moment."));
+  }
+
+  function saveProgress(mutate) {
+    if (STATIC) { const lp = clone(getProgress()); mutate(lp); S.progress = lp; saveLocal(); return; }
+    if (!db || !S.canWrite) return;
+    const p = clone(getProgress());
+    mutate(p);
+    S.progress = p;
+    enqueue("progress/main", () => db.doc("progress/main").set(clone(S.progress)));
+  }
+
+  function answerQuiz(q, idx) {
+    if (!S.canWrite) return;
+    const correct = idx === q.answer;
+    saveProgress((p) => {
+      const t = ymd();
+      const e = p.quiz[q.id];
+      if (!e) {
+        if (correct) p.xp += 5;
+        p.quiz[q.id] = correct ? { correct: true, box: 1, due: addDays(t, 3) } : { correct: false, box: 0, due: addDays(t, 1) };
+        if (correct) S.bumpXp = true;
+      } else if (!correct) {
+        p.quiz[q.id] = { correct: false, box: 0, due: addDays(t, 1) };
+      } else {
+        const box = Math.min(3, (e.box || 0) + 1);
+        const gap = e.box === 0 ? 3 : e.box === 1 ? 7 : 0;
+        p.quiz[q.id] = { correct: true, box, due: addDays(t, gap) };
+      }
+      touchStreak(p);
+    });
+  }
+
+  function finishLesson(lesson) {
+    if (!S.canWrite) return;
+    saveProgress((p) => {
+      if (!p.completed[lesson.id]) {
+        p.completed[lesson.id] = ymd();
+        p.xp += 20;
+        S.bumpXp = true;
+      }
+      touchStreak(p);
+    });
+    const next = nextLesson(lesson.id);
+    const target = next ? "#lesson-" + next.id : "#path";
+    if (location.hash === target) render();
+    else location.hash = target;
+  }
+
+  function react(itemId, kind, title, topics, reaction) {
+    if (STATIC) {
+      const sid = safeId(itemId);
+      const had = S.reactions[sid] && S.reactions[sid].reaction === reaction;
+      if (had) delete S.reactions[sid];
+      else {
+        S.reactions[sid] = { itemId: str(itemId), kind, title: str(title), topics: arr(topics).map(str), reaction, at: new Date().toISOString() };
+        openIssue((reaction === "deeper" ? "Go deeper: " : "Not for me: ") + str(title),
+          "Reaction from the Context Window site.\n\nitemId: " + str(itemId) + "\nkind: " + kind + "\ntopics: " + arr(topics).map(str).join(", "), reaction);
+      }
+      saveLocal(); render(); return;
+    }
+    if (!db || !S.canWrite) return;
+    const id = safeId(itemId);
+    const ref = db.doc("reactions/" + id);
+    const cur = S.reactions[id];
+    if (cur && cur.reaction === reaction) {
+      delete S.reactions[id];
+      enqueue("reactions/" + id, () => ref.delete());
+    } else {
+      const doc = { itemId: str(itemId), kind, title: str(title), topics: arr(topics).map(str), reaction, at: new Date().toISOString() };
+      S.reactions[id] = doc;
+      enqueue("reactions/" + id, () => ref.set(doc));
+    }
+    render();
+  }
+
+  function sendRequest() {
+    const text = S.reqDraft.trim();
+    if (STATIC) {
+      if (!text) return;
+      openIssue("Teach me: " + text.slice(0, 80), text, "request");
+      S.reqDraft = "";
+      S.reqMsg = "Opened GitHub in a new tab. Submit the issue there and the morning run will pick it up.";
+      render(); return;
+    }
+    if (!text || !db || !S.canWrite) return;
+    S.reqDraft = "";
+    S.reqMsg = "Saved. The morning run will pick it up.";
+    render();
+    db.collection("requests").add({ text, at: new Date().toISOString(), handled: false })
+      .catch(() => { S.reqDraft = text; S.reqMsg = ""; setNotice("Could not save your request. Try again."); });
+  }
+
+  /* ---------- shared components ---------- */
+
+  function reactButtons(itemId, kind, title, topics) {
+    const cur = S.reactions[safeId(itemId)];
+    const mk = (reaction, label) =>
+      h("button", {
+        type: "button", class: "btn", "aria-pressed": cur && cur.reaction === reaction ? "true" : "false",
+        disabled: !S.canWrite, text: label,
+        onclick: () => react(itemId, kind, title, topics, reaction)
+      });
+    return h("div", { class: "btn-row" }, mk("deeper", "Go deeper"), mk("skip", "Not for me"));
+  }
+
+  function toggleSave(kind, itemId, title, extra) {
+    if (STATIC) {
+      const k = safeId(kind + "-" + itemId);
+      if (S.saved[k]) delete S.saved[k];
+      else S.saved[k] = Object.assign({ kind, itemId: str(itemId), title: str(title), savedAt: new Date().toISOString() }, clone(extra || {}));
+      saveLocal(); render(); return;
+    }
+    if (!db || !S.canWrite) return;
+    const id = safeId(kind + "-" + itemId);
+    const ref = db.doc("saved/" + id);
+    if (S.saved[id]) {
+      delete S.saved[id];
+      enqueue("saved/" + id, () => ref.delete());
+    } else {
+      const doc = Object.assign({ kind, itemId: str(itemId), title: str(title), savedAt: new Date().toISOString() }, extra || {});
+      S.saved[id] = doc;
+      enqueue("saved/" + id, () => ref.set(clone(doc)));
+    }
+    render();
+  }
+
+  function saveButton(kind, itemId, title, extra) {
+    const on = !!S.saved[safeId(kind + "-" + itemId)];
+    return h("button", {
+      type: "button", class: "btn", "aria-pressed": on ? "true" : "false", disabled: !S.canWrite,
+      text: on ? "Saved" : "Save", onclick: () => toggleSave(kind, itemId, title, extra)
+    });
+  }
+
+  function quizEl(key, qs, after) {
+    if (!qs.length) return null;
+    const ses = sessions[key] || (sessions[key] = { i: 0, picked: null, right: 0, fresh: false, ids: qs.map((q) => q.id) });
+    const wrap = h("section", { class: "card quiz", "aria-label": "Quiz" });
+
+    if (ses.i >= qs.length) {
+      wrap.append(
+        h("div", { class: "q-count", text: "Quiz complete" }),
+        h("div", { class: "score", text: ses.right + " of " + qs.length + " correct" }),
+        h("div", { class: "btn-row" },
+          h("button", { type: "button", class: "btn", text: "Try again", onclick: () => { delete sessions[key]; render(); } }),
+          after || null)
+      );
+      return wrap;
+    }
+
+    const q = qs[ses.i];
+    const fresh = ses.fresh;
+    ses.fresh = false;
+    const locked = ses.picked !== null;
+    wrap.append(
+      h("div", { class: "q-count", text: "Question " + (ses.i + 1) + " of " + qs.length + (q.kind === "stretch" ? " · Stretch: beyond this lesson" : q.kind === "applied" ? " · Apply it" : "") }),
+      h("div", { class: "q-text" }, rich(q.q))
+    );
+
+    const opts = h("div", { class: "opts" });
+    arr(q.options).forEach((o, idx) => {
+      let cls = "opt";
+      let mark = null;
+      if (locked) {
+        cls += " locked";
+        if (idx === q.answer) { cls += " correct"; mark = "Correct"; }
+        else if (idx === ses.picked) { cls += " wrong"; mark = "Your answer"; }
+        if (fresh && (idx === ses.picked || idx === q.answer)) cls += " pop";
+      }
+      opts.append(h("button", {
+        type: "button", class: cls, "aria-disabled": locked ? "true" : "false",
+        onclick: () => {
+          if (ses.picked !== null) return;
+          ses.picked = idx;
+          ses.fresh = true;
+          if (idx === q.answer) ses.right++;
+          answerQuiz(q, idx);
+          render();
+        }
+      }, h("span", {}, rich(o)), mark ? h("span", { class: "mark", text: mark }) : null));
+    });
+    wrap.append(opts);
+
+    if (locked) {
+      const ok = ses.picked === q.answer;
+      const last = ses.i + 1 >= qs.length;
+      wrap.append(
+        h("div", { class: "explain", role: "status" },
+          h("b", { class: ok ? "ok" : "no", text: ok ? "Correct. " : "Not quite. " }), rich(q.explain)),
+        h("div", { class: "btn-row" },
+          h("button", {
+            type: "button", class: "btn primary", text: last ? "See result" : "Next",
+            onclick: () => { ses.i++; ses.picked = null; render(); }
+          }))
+      );
+    }
+    return wrap;
+  }
+
+  function emptyState(title, text, extra) {
+    return h("div", { class: "card empty" }, emptyArt(), h("h2", { text: title }), text ? h("p", { class: "muted", text }) : null, extra || null);
+  }
+
+  /* ---------- views ---------- */
+
+  function lessonHero(lesson) {
+    const p = getProgress();
+    const done = !!p.completed[lesson.id];
+    const unit = unitOf(lesson.unitId);
+    return h("div", { class: "hero" },
+      h("div", { class: "btn-row" },
+        h("span", { class: "chip", text: unit ? unit.title : "Lesson" }),
+        done ? h("span", { class: "chip", text: "Done" }) : null),
+      h("h2", { text: str(lesson.title) }),
+      h("p", { text: str(lesson.oneLine) }),
+      lesson.minutes ? h("div", { class: "meta", text: lesson.minutes + " min read" }) : null,
+      h("a", { class: "btn", href: "#lesson-" + lesson.id, text: done ? "Revisit lesson" : "Start lesson" })
+    );
+  }
+
+  function newsCard(c, dayId) {
+    const related = c.lessonId ? lessonOf(c.lessonId) : null;
+    return h("article", { class: "card news" },
+      h("span", { class: "chip", text: trackName(c.track) }),
+      h("h3", { text: str(c.title) }),
+      h("div", { class: "body" }, arr(c.body).map((para) => rt("p", {}, para))),
+      c.why ? h("div", { class: "why" }, h("b", { text: "Why it matters" }), rich(c.why)) : null,
+      sourcesEl(c.sources),
+      related ? h("div", { class: "small" }, "Related lesson: ", h("a", { href: "#lesson-" + related.id, text: str(related.title) })) : null,
+      h("div", { class: "btn-row" },
+        saveButton("card", c.id, c.title, { dayId: str(dayId || ""), card: clone(c) }),
+        reactButtons(c.id, "card", c.title, [c.track]))
+    );
+  }
+
+  function teachBox() {
+    const ta = h("textarea", {
+      id: "request-text", maxlength: "2000", rows: "3", disabled: !S.canWrite,
+      "aria-label": "What do you want to learn about?", placeholder: "A topic, a tool, a question",
+      oninput: (e) => { S.reqDraft = e.target.value; if (S.reqMsg) { S.reqMsg = ""; const m = document.getElementById("request-msg"); if (m) m.hidden = true; } }
+    });
+    ta.value = S.reqDraft;
+    return h("section", { class: "sec teach" },
+      h("h2", { class: "sec-title", text: "Teach me about..." }),
+      ta,
+      h("div", { class: "btn-row" },
+        h("button", { id: "request-send", type: "button", class: "btn primary", text: "Send", disabled: !S.canWrite, onclick: sendRequest }),
+        h("span", { id: "request-msg", class: "small muted", role: "status", hidden: !S.reqMsg, text: S.reqMsg }))
+    );
+  }
+
+  function dayNav(day, isToday) {
+    const i = S.days.findIndex((d) => d.id === day.id);
+    const older = S.days[i + 1];
+    const newer = i > 0 ? S.days[i - 1] : null;
+    const go = (d) => (d === S.days[0] ? "#today" : "#day-" + d.id);
+    const pick = h("select", {
+      id: "day-pick", "aria-label": "Pick a day",
+      onchange: (e) => { location.hash = e.target.value === S.days[0].id ? "#today" : "#day-" + e.target.value; }
+    }, S.days.map((d) => h("option", { value: d.id, text: niceDate(d.id) + (d.id === ymd() ? " (today)" : "") })));
+    pick.value = day.id;
+    return h("div", { class: "day-nav" },
+      older ? h("a", { class: "btn", href: go(older), text: "Earlier" }) : h("span", { class: "btn", "aria-disabled": "true", text: "Earlier" }),
+      pick,
+      newer ? h("a", { class: "btn", href: go(newer), text: "Later" }) : h("span", { class: "btn", "aria-disabled": "true", text: "Later" }));
+  }
+
+  function todayView(r) {
+    if (!S.got.days && !S.got.lessons) return h("p", { class: "muted", text: "Loading your lessons..." });
+    const t = ymd();
+    const picked = r && r.day ? S.days.find((d) => d.id === r.day) : null;
+    const day = picked || S.days.find((d) => d.id === t) || S.days[0];
+    const past = !!picked && picked !== S.days[0];
+    if (!day) {
+      const hasLessons = S.lessons.some((l) => l.status === "ready");
+      return emptyState("Your first lessons arrive with the morning run.", "",
+        hasLessons ? h("a", { class: "btn primary", href: "#path", text: "Browse the path" }) : null);
+    }
+    const p = getProgress();
+    const lesson = past ? (day.lessonId ? lessonOf(day.lessonId) : null) : (nextLesson(null) || (day.lessonId ? lessonOf(day.lessonId) : null));
+    const cards = arr(day.cards);
+    const qKey = "day-" + day.id;
+    const qSes = sessions[qKey];
+    const dayQs = arr(day.quiz).filter((q) => (qSes && qSes.ids ? qSes.ids.includes(q.id) : past || !p.quiz[q.id]));
+    const quiz = quizEl(qKey, dayQs);
+    return h("div", { class: "sec", style: "gap:26px" },
+      h("div", { class: "sec" },
+        dayNav(day),
+        h("div", { class: "eyebrow", text: past ? niceDate(day.id) + (day.lessonId ? ": lesson of the day" : "") : day.id === t ? "Today, " + niceDate(day.id) : "Latest news: " + niceDate(day.id) + ". Today's arrives after 7:40am Pacific." }),
+        lesson ? lessonHero(lesson) : null),
+      cards.length ? h("section", { class: "sec" }, h("h2", { class: "sec-title", text: "In the news" }), cards.map((c) => newsCard(c, day.id))) : null,
+      quiz ? h("section", { class: "sec" }, h("h2", { class: "sec-title", text: past ? "Quiz from " + niceDate(day.id) : "Today's quiz" }), quiz) : null,
+      past ? null : teachBox()
+    );
+  }
+
+  function savedView() {
+    if (!S.got.saved) return h("p", { class: "muted", text: "Loading your saved items..." });
+    const items = Object.entries(S.saved).map(([id, v]) => Object.assign({ id }, v)).sort((a, b) => str(b.savedAt).localeCompare(str(a.savedAt)));
+    if (!items.length) return emptyState("Nothing saved yet.", "Tap Save on a news card or a lesson to keep it here.");
+    const lessons = items.filter((x) => x.kind === "lesson");
+    const cards = items.filter((x) => x.kind === "card" && x.card);
+    return h("div", { class: "sec", style: "gap:26px" },
+      h("h1", { class: "page-title", text: "Saved" }),
+      lessons.length ? h("section", { class: "sec" }, h("h2", { class: "sec-title", text: "Lessons" }),
+        lessons.map((x) => {
+          const l = lessonOf(x.itemId);
+          return h("div", { class: "card saved-row" },
+            h("a", { href: "#lesson-" + x.itemId, text: str(l ? l.title : x.title) }),
+            l && l.oneLine ? h("p", { class: "small muted", text: str(l.oneLine) }) : null,
+            saveButton("lesson", x.itemId, x.title));
+        })) : null,
+      cards.length ? h("section", { class: "sec" }, h("h2", { class: "sec-title", text: "News cards" }),
+        cards.map((x) => h("div", { class: "sec", style: "gap:6px" },
+          x.dayId ? h("a", { class: "small muted", href: x.dayId === (S.days[0] && S.days[0].id) ? "#today" : "#day-" + x.dayId, text: "From " + niceDate(x.dayId) }) : null,
+          newsCard(x.card, x.dayId)))) : null
+    );
+  }
+
+  function pathView() {
+    if (!S.got.lessons) return h("p", { class: "muted", text: "Loading the path..." });
+    if (!S.lessons.length) return emptyState("Your first lessons arrive with the morning run.", "");
+    const p = getProgress();
+    const lessons = orderedLessons();
+    return h("div", { class: "sec", style: "gap:34px" },
+      h("h1", { class: "page-title", text: "Path" }),
+      S.units.map((u) => {
+        const ls = lessons.filter((l) => l.unitId === u.id);
+        const done = ls.filter((l) => p.completed[l.id]).length;
+        const pct = ls.length ? Math.round((done / ls.length) * 100) : 0;
+        return h("section", { class: "unit" },
+          h("div", { class: "unit-head" },
+            h("h2", { text: str(u.title) }),
+            h("span", { class: "small muted", text: done + " of " + ls.length + " done" })),
+          u.blurb ? h("p", { class: "muted", text: str(u.blurb) }) : null,
+          h("div", { class: "bar", role: "progressbar", "aria-valuenow": String(pct), "aria-valuemin": "0", "aria-valuemax": "100", "aria-label": "Unit progress" },
+            h("i", { style: "width:" + pct + "%" })),
+          h("ol", { class: "nodes" }, ls.map((l) => nodeEl(l, !!p.completed[l.id]))));
+      })
+    );
+  }
+
+  function nodeEl(l, done) {
+    const planned = l.status !== "ready";
+    const inner = [
+      h("div", { class: "node-title", text: str(l.title) }),
+      h("div", { class: "node-meta", text: planned ? "Coming soon" : (l.minutes ? l.minutes + " min" : "") + (done ? (l.minutes ? " - " : "") + "Done" : "") })
+    ];
+    const li = h("li", { class: planned ? "planned" : done ? "done" : "ready" },
+      h("span", { class: "dot" }, done ? check() : null));
+    li.append(planned
+      ? h("div", { class: "node", "aria-disabled": "true" }, inner)
+      : h("a", { class: "node", href: "#lesson-" + l.id }, inner));
+    return li;
+  }
+
+  function blockEl(b) {
+    if (!b || typeof b !== "object") return null;
+    switch (b.type) {
+      case "text": return rt("p", {}, b.text);
+      case "list": return h("ul", {}, arr(b.items).map((i) => rt("li", {}, i)));
+      case "table": return h("div", { class: "scroll" }, h("table", {},
+        h("thead", {}, h("tr", {}, arr(b.columns).map((c) => rt("th", { scope: "col" }, c)))),
+        h("tbody", {}, arr(b.rows).map((r) => h("tr", {}, arr(r).map((c) => rt("td", {}, c)))))));
+      case "example": return h("div", { class: "example" },
+        h("div", { class: "lab", text: str(b.label) || "Example" }), h("pre", { class: "mono" }, rich(b.text)));
+      case "compare": {
+        const side = (cls, s) => h("div", { class: cls }, h("div", { class: "lab", text: str(s && s.label) }), h("pre", { class: "mono" }, rich(s && s.text)));
+        return h("div", { class: "compare" },
+          h("div", { class: "cmp-grid" }, side("before", b.before), side("after", b.after)),
+          b.note ? rt("p", { class: "muted small" }, b.note) : null);
+      }
+      case "tip": return h("div", { class: "tip" }, h("b", { text: "Tip. " }), rich(b.text));
+      default: return null;
+    }
+  }
+
+  function lessonView(id) {
+    const l = lessonOf(id);
+    if (!l) {
+      return S.got.lessons
+        ? emptyState("Lesson not found", "", h("a", { class: "btn primary", href: "#path", text: "Back to the path" }))
+        : h("p", { class: "muted", text: "Loading the lesson..." });
+    }
+    const unit = unitOf(l.unitId);
+    const head = [
+      h("div", { class: "btn-row" },
+        h("a", { class: "chip", href: "#path", text: unit ? unit.title : "Path" }),
+        l.minutes ? h("span", { class: "small muted", text: l.minutes + " min read" }) : null),
+      h("h1", { class: "page-title", text: str(l.title) }),
+      l.oneLine ? h("p", { class: "muted", text: str(l.oneLine) }) : null
+    ];
+    if (l.status !== "ready") {
+      return h("div", { class: "sec" }, head, h("div", { class: "note", text: "Coming soon. This lesson has a title only for now." }));
+    }
+    const done = !!getProgress().completed[l.id];
+    return h("div", { class: "sec", style: "gap:26px" },
+      h("div", { class: "sec", style: "gap:10px" }, head, done ? h("span", { class: "chip ok", text: "Done" }) : null),
+      h("div", { class: "blocks" }, arr(l.blocks).map(blockEl)),
+      quizEl("lesson-" + l.id, arr(l.quiz)),
+      sourcesEl(l.sources),
+      h("div", { class: "btn-row" }, saveButton("lesson", l.id, l.title), reactButtons(l.id, "lesson", l.title, l.topics)),
+      h("div", { class: "btn-row" },
+        h("button", {
+          type: "button", class: "btn primary", disabled: !S.canWrite,
+          text: done ? "Continue" : "Finish lesson", onclick: () => finishLesson(l)
+        }))
+    );
+  }
+
+  function reviewView() {
+    if (!(S.got.lessons && S.got.days && S.got.progress)) return h("p", { class: "muted", text: "Loading your review..." });
+    if (reviewQueue === null) { reviewQueue = dueQuestions(); delete sessions.review; }
+    if (!reviewQueue.length) return emptyState("Nothing to review today.", "Wrong answers and older questions come back here.");
+    return h("div", { class: "sec" },
+      h("h1", { class: "page-title", text: "Review" }),
+      quizEl("review", reviewQueue, h("a", { class: "btn primary", href: "#today", text: "Back to Today" })));
+  }
+
+  /* ---------- shell ---------- */
+
+  function route() {
+    const x = location.hash.replace(/^#/, "");
+    if (x.startsWith("lesson-")) return { name: "lesson", id: x.slice(7) };
+    if (/^day-\d{4}-\d{2}-\d{2}$/.test(x)) return { name: "today", day: x.slice(4) };
+    if (x === "path" || x === "review" || x === "saved") return { name: x };
+    return { name: "today" };
+  }
+
+  function headerEl(r) {
+    const p = getProgress();
+    const xp = p.xp || 0;
+    const lvl = Math.floor(xp / 100) + 1;
+    const into = xp % 100;
+    const streak = shownStreak(p);
+    const due = S.got.progress ? dueQuestions().length : 0;
+    const bump = S.bumpXp;
+    S.bumpXp = false;
+    const tab = (name, label, href, extra) =>
+      h("a", { href, "aria-current": r.name === name || (name === "path" && r.name === "lesson") ? "page" : null }, label, extra || null);
+    return h("header", { class: "top" },
+      h("div", { class: "top-row" },
+        h("div", { class: "brand", text: "Context Window" }),
+        h("div", { class: "stats" },
+          h("span", { class: "stat" + (streak ? "" : " dim"), title: "Day streak" }, flame(), h("b", { text: String(streak) }), h("span", { class: "muted small", text: "d" })),
+          h("span", { class: "stat" + (bump ? " bump" : ""), title: "XP" }, bolt(), h("b", { text: String(xp) })))),
+      h("div", { class: "level" },
+        h("span", { text: "Level " + lvl }),
+        h("div", { class: "bar", role: "progressbar", "aria-valuenow": String(into), "aria-valuemin": "0", "aria-valuemax": "100", "aria-label": "Progress to next level" },
+          h("i", { style: "width:" + into + "%" })),
+        h("span", { text: (100 - into) + " XP to go" })),
+      h("nav", { class: "tabs", "aria-label": "Sections" },
+        tab("today", "Today", "#today"),
+        tab("path", "Path", "#path"),
+        tab("review", "Review", "#review", due ? h("span", { class: "badge", text: String(due), "aria-label": due + " due" }) : null),
+        tab("saved", "Saved", "#saved"))
+    );
+  }
+
+  function mainEl(r) {
+    const main = h("main", { id: "view" });
+    if (S.notice) main.append(h("div", { class: "note err", role: "alert", text: S.notice }));
+    if (!S.ready) { main.append(h("p", { class: "muted", text: "Loading..." })); return main; }
+    if (!S.dbOk) {
+      main.append(emptyState("Context Window", STATIC ? "Couldn't load the lessons. Check your connection and refresh." : "Open this page in claude.ai while signed in to load your lessons."));
+      return main;
+    }
+    if (S.slow) main.append(h("div", { class: "note", role: "status", text: "Can't reach your lessons yet." }));
+    if (!S.canWrite) main.append(h("div", { class: "note", text: "Read-only view. Progress saves for the owner and people with edit access." }));
+    main.append(r.name === "lesson" ? lessonView(r.id) : r.name === "path" ? pathView() : r.name === "review" ? reviewView() : r.name === "saved" ? savedView() : todayView(r));
+    return main;
+  }
+
+  function render() {
+    const r = route();
+    if (r.name !== "review") reviewQueue = null;
+    const ae = document.activeElement;
+    const keep = ae && ae.id === "request-text" ? [ae.selectionStart, ae.selectionEnd] : null;
+    document.getElementById("app").replaceChildren(headerEl(r), mainEl(r));
+    if (keep) {
+      const ta = document.getElementById("request-text");
+      if (ta) { ta.focus(); ta.setSelectionRange(keep[0], keep[1]); }
+    }
+  }
+
+  /* ---------- data ---------- */
+
+  function docs(snap) { return snap.docs.map((d) => Object.assign({}, d.data(), { id: d.id })); }
+
+  function subscribe() {
+    const fail = (name) => () => { S.got[name] = true; if (name === "lessons") { clearTimeout(slowTimer); S.slow = true; } render(); };
+
+    db.collection("units").onSnapshot((snap) => { S.units = docs(snap).sort(byOrder); S.got.units = true; render(); }, fail("units"));
+
+    db.collection("lessons").onSnapshot((snap) => {
+      S.lessons = docs(snap);
+      S.got.lessons = true;
+      if (!snap.metadata.fromCache) { S.lessonsFresh = true; S.slow = false; clearTimeout(slowTimer); }
+      render();
+    }, fail("lessons"));
+
+    db.collection("days").orderBy("date", "desc").limit(60).onSnapshot((snap) => {
+      S.days = docs(snap);
+      S.got.days = true;
+      render();
+    }, fail("days"));
+
+    db.doc("progress/main").onSnapshot((snap) => {
+      S.progress = snap.exists ? snap.data() : null;
+      S.got.progress = true;
+      render();
+    }, fail("progress"));
+
+    db.collection("reactions").onSnapshot((snap) => {
+      const m = {};
+      snap.docs.forEach((d) => { m[d.id] = d.data(); });
+      S.reactions = m;
+      S.got.reactions = true;
+      render();
+    }, fail("reactions"));
+
+    db.collection("saved").onSnapshot((snap) => {
+      const m = {};
+      snap.docs.forEach((d) => { m[d.id] = d.data(); });
+      S.saved = m;
+      S.got.saved = true;
+      render();
+    }, fail("saved"));
+
+    slowTimer = setTimeout(() => { if (!S.lessonsFresh) { S.slow = true; render(); } }, 10000);
+  }
+
+  async function initStatic() {
+    S.canWrite = true;
+    try {
+      const res = await fetch("data/content.json", { cache: "no-cache" });
+      if (!res.ok) throw new Error(res.status);
+      const c = await res.json();
+      S.units = arr(c.units).slice().sort(byOrder);
+      S.lessons = arr(c.lessons);
+      S.days = arr(c.days).slice().sort((a, b) => str(b.date || b.id).localeCompare(str(a.date || a.id)));
+    } catch (e) { S.ready = true; S.dbOk = false; render(); return; }
+    let local = loadLocal();
+    if (!local) {
+      try {
+        const r = await fetch("data/progress-seed.json", { cache: "no-cache" });
+        if (r.ok) { local = await r.json(); }
+      } catch (e) {}
+    }
+    S.progress = (local && local.progress) || null;
+    S.reactions = (local && local.reactions) || {};
+    S.saved = (local && local.saved) || {};
+    saveLocal();
+    S.lessonsFresh = true;
+    ["units", "lessons", "days", "progress", "reactions", "saved"].forEach((k) => { S.got[k] = true; });
+    S.ready = true;
+    render();
+  }
+
+  async function init() {
+    if (STATIC) { render(); return initStatic(); }
+    render();
+    let user = null;
+    try {
+      db = (await window.claude?.use?.("db")) || null;
+      user = (await window.claude?.use?.("user")) || null;
+    } catch (e) { db = null; }
+    S.ready = true;
+    if (!db) { S.dbOk = false; render(); return; }
+    try { S.canWrite = (await user?.canEdit?.()) ?? false; } catch (e) { S.canWrite = false; }
+    render();
+    subscribe();
+  }
+
+  window.addEventListener("hashchange", () => { window.scrollTo(0, 0); render(); });
+  init();
+})();
+</script>
+
+</body></html>
