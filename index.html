@@ -181,6 +181,9 @@ h1.page-title { font-family: var(--f-display); font-size: 30px; font-weight: 700
 .day-nav select { min-width: 0; flex: 1 1 140px; max-width: 220px; font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
 .day-nav [aria-disabled="true"] { opacity: 0.45; pointer-events: none; }
 .news.is-read { opacity: 0.72; }
+.zucchini { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.zucchini h2, .zucchini p { margin: 0; }
+.z-name { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); min-width: 0; flex: 1 1 160px; }
 .log summary { cursor: pointer; font-weight: 600; }
 .log-list { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 10px; }
 .log-list ul { padding-left: 20px; margin: 4px 0 0; }
@@ -328,6 +331,104 @@ pre.mono {
   }
   function loadLocal() {
     try { return JSON.parse(localStorage.getItem(LS_KEY) || "null"); } catch (e) { return null; }
+  }
+  const Z_KEY = "context-window:zucchini";
+  const Z_URL = "https://zucchini-sync.zucchini-sync.workers.dev/lessons";
+  const Z = { draft: "", msg: "", busy: false, again: false, pending: null, award: null };
+  function zLoad() {
+    try { const z = JSON.parse(localStorage.getItem(Z_KEY) || "null"); return z && z.token && z.since ? z : null; } catch (e) { return null; }
+  }
+  function zSave(z) {
+    try { if (z) localStorage.setItem(Z_KEY, JSON.stringify(z)); else localStorage.removeItem(Z_KEY); } catch (e) {}
+  }
+  // Same normalizing and token as the Zucchini game, so one name opens one home.
+  function zToken(text) {
+    const name = String(text == null ? "" : text).normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+    if (!name || Array.from(name).length > 24 || /[\x00-\x1f\x7f]/.test(name)) return null;
+    const bytes = new TextEncoder().encode(name);
+    if (bytes.length > 72) return null;
+    return "n_" + btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function zCall(token, method, body) {
+    return fetch(Z_URL, {
+      method,
+      headers: Object.assign({ Authorization: "Bearer " + token }, body ? { "Content-Type": "application/json" } : {}),
+      body: body ? JSON.stringify(body) : undefined
+    });
+  }
+  function zNote(res, data) {
+    if (data && typeof data.pending === "number") Z.pending = data.pending;
+    const paid = data && Array.isArray(data.awards) ? data.awards.filter((a) => a && a.paid) : [];
+    if (paid.length) Z.award = paid.sort((a, b) => String(a.day).localeCompare(String(b.day))).pop();
+  }
+  async function zRefresh() {
+    const z = zLoad();
+    if (!STATIC || !z) return;
+    try {
+      const res = await zCall(z.token, "GET");
+      if (res.status === 401) { Z.msg = "No Zucchini home with that name."; return; }
+      if (res.ok) zNote(res, await res.json());
+    } catch (e) {}
+  }
+  async function zSend() {
+    const z = zLoad();
+    if (!STATIC || !z) return;
+    if (Z.busy) { Z.again = true; return; }
+    const done = ((S.progress && S.progress.completed) || {});
+    const ids = Object.keys(done).filter((id) => done[id] >= z.since && !z.sent[id] && /^[A-Za-z0-9_-]{1,80}$/.test(id));
+    if (!ids.length) return;
+    Z.busy = true;
+    try {
+      for (let i = 0; i < ids.length; i += 100) {
+        const chunk = ids.slice(i, i + 100);
+        const res = await zCall(z.token, "POST", { lessons: chunk.map((id) => ({ id, done: done[id] })) });
+        if (res.status === 401) { Z.msg = "No Zucchini home with that name."; break; }
+        if (!res.ok) { Z.msg = "Couldn't reach Zucchini. Will retry."; break; }
+        chunk.forEach((id) => { z.sent[id] = true; });
+        zSave(z);
+        Z.msg = "";
+        zNote(res, await res.json());
+      }
+    } catch (e) { Z.msg = "Couldn't reach Zucchini. Will retry."; }
+    Z.busy = false;
+    if (Z.again) { Z.again = false; if (!Z.msg) return zSend(); }
+    if (location.hash === "" || location.hash === "#path") render();
+  }
+  async function zConnect() {
+    const token = zToken(Z.draft);
+    if (!token) { Z.msg = "Enter a name of 1 to 24 characters."; render(); return; }
+    try {
+      const res = await zCall(token, "GET");
+      if (res.status === 401) Z.msg = "No Zucchini home with that name.";
+      else if (!res.ok) Z.msg = "Couldn't reach Zucchini. Try again.";
+      else {
+        zSave({ token, since: ymd(), sent: {} });
+        Z.draft = ""; Z.msg = ""; Z.pending = null; Z.award = null;
+        zNote(res, await res.json());
+      }
+    } catch (e) { Z.msg = "Couldn't reach Zucchini. Try again."; }
+    render();
+  }
+  function zucchiniBlock() {
+    if (!STATIC) return null;
+    const z = zLoad();
+    const status = Z.msg ? h("span", { class: "small muted", role: "status", text: Z.msg }) : null;
+    if (!z) return h("section", { class: "card zucchini" },
+      h("h2", { text: "Zucchini coins" }),
+      h("p", { class: "muted", text: "Earn 1 coin in your Zucchini home for each lesson you finish." }),
+      h("div", { class: "btn-row" },
+        h("input", { type: "text", class: "z-name", "aria-label": "Your Zucchini name", placeholder: "Your Zucchini name", maxlength: "24", autocomplete: "off", value: Z.draft,
+          oninput: (e) => { Z.draft = e.target.value; },
+          onkeydown: (e) => { if (e.key === "Enter") zConnect(); } }),
+        h("button", { type: "button", class: "btn primary", text: "Connect", onclick: zConnect })),
+      status);
+    const n = Z.pending == null ? Object.keys(z.sent).length : Z.pending;
+    return h("section", { class: "card zucchini" },
+      h("h2", { text: "Zucchini coins" }),
+      h("p", { class: "muted", text: "Connected. " + n + (n === 1 ? " lesson" : " lessons") + " waiting for tonight's 10pm count." }),
+      Z.award ? h("p", { class: "small muted", text: "Last award: " + Z.award.count + (Z.award.count === 1 ? " lesson" : " lessons") + ", +" + Z.award.count + (Z.award.count === 1 ? " coin" : " coins") + " on " + niceDate(Z.award.day) }) : null,
+      status,
+      h("div", {}, h("a", { href: "#path", class: "small", text: "Disconnect", onclick: (e) => { e.preventDefault(); zSave(null); Z.msg = ""; Z.pending = null; Z.award = null; render(); } })));
   }
   function openIssue(title, body, label) {
     const u = ISSUE_URL + "?labels=" + encodeURIComponent(label) + "&title=" + encodeURIComponent(title) + "&body=" + encodeURIComponent(body);
@@ -532,6 +633,7 @@ pre.mono {
       }
       touchStreak(p);
     });
+    zSend();
     const next = nextLesson(lesson.id);
     const target = next ? "#lesson-" + next.id : "#path";
     if (location.hash === target) render();
@@ -856,6 +958,7 @@ pre.mono {
     return h("div", { class: "sec", style: "gap:34px" },
       h("h1", { class: "page-title", text: "Path" }),
       log,
+      zucchiniBlock(),
       S.units.map((u) => {
         const ls = lessons.filter((l) => l.unitId === u.id);
         const done = ls.filter((l) => p.completed[l.id]).length;
@@ -1088,6 +1191,9 @@ pre.mono {
     ["units", "lessons", "days", "progress", "reactions", "saved"].forEach((k) => { S.got[k] = true; });
     S.ready = true;
     render();
+    zRefresh().then(() => { zSend(); render(); });
+    window.addEventListener("online", zSend);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") zSend(); });
   }
 
   async function init() {
