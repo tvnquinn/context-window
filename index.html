@@ -885,9 +885,14 @@ pre.mono {
   function todayView(r) {
     if (!S.got.days && !S.got.lessons) return h("p", { class: "muted", text: "Loading your lessons..." });
     const t = ymd();
-    const picked = r && r.day ? S.days.find((d) => d.id === r.day) : null;
+    const pr0 = getProgress();
+    const isDone = (d) => arr(d.cards).every((c) => pr0.read && pr0.read[c.id]);
+    const recent = S.days.slice(0, 7);
+    const queue = recent.filter((d) => !isDone(d)).reverse();
+    const picked = r && r.day ? S.days.find((d) => d.id === r.day) : (queue.length > 1 ? queue[0] : null);
     const day = picked || S.days.find((d) => d.id === t) || S.days[0];
     const past = !!picked && picked !== S.days[0];
+    const waiting = queue.filter((d) => d.id !== day.id).length;
     if (!day) {
       const hasLessons = S.lessons.some((l) => l.status === "ready");
       return emptyState("Your first lessons arrive with the morning run.", "",
@@ -903,6 +908,7 @@ pre.mono {
     return h("div", { class: "sec", style: "gap:26px" },
       h("div", { class: "sec" },
         dayNav(day),
+        waiting && !(r && r.day) ? h("div", { class: "note", text: "Catching up: this is the oldest day you haven't finished. " + waiting + " more " + (waiting === 1 ? "day is" : "days are") + " waiting. Mark each card as read to move on." }) : null,
         h("div", { class: "eyebrow", text: past ? niceDate(day.id) + (day.lessonId ? ": lesson of the day" : "") : day.id === t ? "Today, " + niceDate(day.id) : "Latest news: " + niceDate(day.id) + ". Today's arrives after 7:40am Pacific." }),
         lesson ? lessonHero(lesson) : null),
       cards.length ? h("section", { class: "sec" }, h("h2", { class: "sec-title", text: "In the news" }), cards.map((c) => newsCard(c, day.id))) : null,
