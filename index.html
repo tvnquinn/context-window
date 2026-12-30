@@ -374,8 +374,11 @@ pre.mono {
     const z = zLoad();
     if (!STATIC || !z) return;
     if (Z.busy) { Z.again = true; return; }
-    const done = ((S.progress && S.progress.completed) || {});
-    const ids = Object.keys(done).filter((id) => done[id] >= z.since && !z.sent[id] && /^[A-Za-z0-9_-]{1,80}$/.test(id));
+    // Each finished lesson and each news card marked read earns 1 coin. Reads go as "read-<card id>".
+    const done = Object.assign({}, (S.progress && S.progress.completed) || {});
+    const read = (S.progress && S.progress.read) || {};
+    Object.keys(read).forEach((id) => { done["read-" + id] = read[id]; });
+    const ids = Object.keys(done).filter((id) => typeof done[id] === "string" && done[id] >= z.since && !z.sent[id] && /^[A-Za-z0-9_-]{1,80}$/.test(id));
     if (!ids.length) return;
     Z.busy = true;
     try {
@@ -415,7 +418,7 @@ pre.mono {
     const status = Z.msg ? h("span", { class: "small muted", role: "status", text: Z.msg }) : null;
     if (!z) return h("section", { class: "card zucchini" },
       h("h2", { text: "Zucchini coins" }),
-      h("p", { class: "muted", text: "Earn 1 coin in your Zucchini home for each lesson you finish." }),
+      h("p", { class: "muted", text: "Earn 1 coin in your Zucchini home for each lesson you finish and each news card you mark as read." }),
       h("div", { class: "btn-row" },
         h("input", { type: "text", class: "z-name", "aria-label": "Your Zucchini name", placeholder: "Your Zucchini name", maxlength: "24", autocomplete: "off", value: Z.draft,
           oninput: (e) => { Z.draft = e.target.value; },
@@ -425,8 +428,8 @@ pre.mono {
     const n = Z.pending == null ? Object.keys(z.sent).length : Z.pending;
     return h("section", { class: "card zucchini" },
       h("h2", { text: "Zucchini coins" }),
-      h("p", { class: "muted", text: "Connected. " + n + (n === 1 ? " lesson" : " lessons") + " waiting for tonight's 10pm count." }),
-      Z.award ? h("p", { class: "small muted", text: "Last award: " + Z.award.count + (Z.award.count === 1 ? " lesson" : " lessons") + ", +" + Z.award.count + (Z.award.count === 1 ? " coin" : " coins") + " on " + niceDate(Z.award.day) }) : null,
+      h("p", { class: "muted", text: "Connected. " + n + (n === 1 ? " coin" : " coins") + " waiting for tonight's 10pm count." }),
+      Z.award ? h("p", { class: "small muted", text: "Last award: +" + Z.award.count + (Z.award.count === 1 ? " coin" : " coins") + " on " + niceDate(Z.award.day) }) : null,
       status,
       h("div", {}, h("a", { href: "#path", class: "small", text: "Disconnect", onclick: (e) => { e.preventDefault(); zSave(null); Z.msg = ""; Z.pending = null; Z.award = null; render(); } })));
   }
@@ -737,6 +740,7 @@ pre.mono {
       }
     });
     render();
+    zSend();
   }
 
   function unreadCards() {
