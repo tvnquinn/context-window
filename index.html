@@ -554,17 +554,14 @@ pre.mono {
     return pool.find((l) => l.id !== afterId && !p.completed[l.id]) || null;
   }
 
-  function allQuestions() {
-    const qs = [];
-    S.lessons.forEach((l) => { if (l.status === "ready") arr(l.quiz).forEach((q) => qs.push(q)); });
-    S.days.forEach((d) => arr(d.quiz).forEach((q) => qs.push(q)));
-    return qs;
-  }
-
+  // Review covers only lessons you finished (plus the daily news questions), never one you haven't learned.
   function dueQuestions() {
     const p = getProgress();
     const t = ymd();
-    return allQuestions().filter((q) => {
+    const qs = [];
+    S.lessons.forEach((l) => { if (l.status === "ready" && p.completed[l.id]) arr(l.quiz).forEach((q) => qs.push(q)); });
+    S.days.forEach((d) => arr(d.quiz).forEach((q) => qs.push(q)));
+    return qs.filter((q) => {
       const e = p.quiz[q.id];
       return e && e.box < 3 && e.due <= t;
     });
